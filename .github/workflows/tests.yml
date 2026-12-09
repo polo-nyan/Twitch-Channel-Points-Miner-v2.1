@@ -3,7 +3,11 @@ name: tests
 # Offline unit tests. Deliberately does not install the miner's full runtime
 # dependencies (irc, flask, pandas): the suite loads the modules under test
 # straight off disk, so a run needs only pytest and requests and finishes in
-# seconds even on a slow self-hosted runner.
+# seconds.
+#
+# GitHub-hosted runner: this repo is a public fork, and the polo-nyan
+# ephemeral self-hosted runners do not serve public repos (pn-minter
+# ALLOW_PUBLIC). On self-hosted, every run waited 24 h and was cancelled.
 
 on:
   push:
@@ -20,10 +24,13 @@ concurrency:
 
 jobs:
   pytest:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5
