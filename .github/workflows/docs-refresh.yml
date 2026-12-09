@@ -46,7 +46,12 @@ jobs:
     # A push counts only on the repo's default branch (a filter cannot read it, so `branches` lists both
     # names): before 2026-11-03 a master-default repo never ran on push (PoloPack, m-9946).
     if: "${{ !startsWith(github.event.head_commit.message, 'chore(docs): refresh') && !contains(github.event.head_commit.message, '[skip ci]') && (github.event_name != 'push' || github.ref_name == github.event.repository.default_branch) }}"
-    runs-on: [self-hosted, linux]
+    # GitHub-hosted in this repo: it is a public fork, and the polo-nyan ephemeral
+    # self-hosted runners do not serve public repos (pn-minter ALLOW_PUBLIC), so a
+    # self-hosted job here waits 24 h and is cancelled (same reason as tests.yml).
+    # The job never runs on pull_request, so contents: write on a hosted runner is fine;
+    # it needs nothing box-local (public tooling mirror, home in runner.temp).
+    runs-on: ubuntu-latest
     permissions:
       contents: write             # to push the refresh commit back
     steps:
