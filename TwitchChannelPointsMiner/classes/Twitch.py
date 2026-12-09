@@ -35,6 +35,7 @@ from TwitchChannelPointsMiner.classes.DropClaims import DropClaimTracker
 from TwitchChannelPointsMiner.classes.GQLHealth import gql_health
 from TwitchChannelPointsMiner.classes.DropLanes import DropLaneSwitcher
 from TwitchChannelPointsMiner.classes.DropSchedule import (
+    all_carriers_enabled,
     campaigns_refresh_due,
     drops_order,
     is_drop_relevant,
@@ -91,6 +92,7 @@ class Twitch(object):
         "drop_lanes",
         "hls_fetcher",
         "lane_priority",
+        "lane_all_carriers",
         "lane_watch",
         "free_badges",
         "free_badge_streamer",
@@ -123,6 +125,8 @@ class Twitch(object):
         # Reward-choice channels ahead of game-drop streams (TCPM_DROP_LANE_PRIORITY).
         self.lane_priority = lane_priority_enabled(self.drop_lanes.mode)
         self.lane_watch = {}  # track -> channel id picked for it (sticky)
+        # Every carrier of a reward track, not one per track (TCPM_DROP_LANE_ALL_CARRIERS).
+        self.lane_all_carriers = all_carriers_enabled()
         # Free watch-time badges on not-followed channels (TCPM_FREE_BADGES).
         self.free_badges = FreeBadgePlanner(
             os.path.join(Path().absolute(), "analytics", FREE_BADGE_STATE_FILE)
@@ -644,6 +648,7 @@ class Twitch(object):
                             self.drop_lanes.lane_channels,
                             self.lane_priority,
                             self.lane_watch,
+                            all_carriers=self.lane_all_carriers,
                         ):
                             streamers_watching.add(index)
                             if remaining_watch_amount() <= 0:

@@ -110,3 +110,45 @@ def test_different_tracks_each_get_a_channel():
     ]
     lanes = {"a": frozenset({"t1"}), "b": frozenset({"t2"})}
     assert schedule.drops_order(streamers, [0, 1, 2], lanes, True, {}) == [0, 2, 1]
+
+
+def _shared_track():
+    streamers = [
+        streamer(channel_id="badgebase", viewers=40),
+        streamer(drops=True, channel_id="badgely"),
+        streamer(drops=True, channel_id="streamdatabase"),
+        streamer(channel_id="tpp", viewers=900),
+    ]
+    lanes = {"badgebase": frozenset({"pokemon"}), "tpp": frozenset({"pokemon"})}
+    return streamers, lanes
+
+
+def test_all_carriers_off_keeps_one_channel_per_track():
+    streamers, lanes = _shared_track()
+    order = schedule.drops_order(streamers, [0, 1, 2, 3], lanes, True, {}, all_carriers=False)
+    assert order == [3, 1, 2, 0]
+    assert 0 not in order[:2]  # badgebase gets no watch slot
+
+
+def test_all_carriers_on_watches_both_channels_of_a_track():
+    streamers, lanes = _shared_track()
+    order = schedule.drops_order(streamers, [0, 1, 2, 3], lanes, True, {}, all_carriers=True)
+    # tpp (track pick) first, then badgebase (same track), then game drops.
+    assert order == [3, 0, 1, 2]
+    assert order[:2] == [3, 0]
+
+
+def test_all_carriers_has_no_effect_without_lane_priority():
+    streamers, lanes = _shared_track()
+    assert schedule.drops_order(streamers, [0, 1, 2, 3], lanes, False, {}, all_carriers=True) == [0, 1, 2, 3]
+
+
+def test_all_carriers_flag(monkeypatch):
+    monkeypatch.delenv(schedule.ALL_CARRIERS_ENV, raising=False)
+    assert schedule.all_carriers_enabled() is False
+    for value in ("on", "1", "true", "YES"):
+        monkeypatch.setenv(schedule.ALL_CARRIERS_ENV, value)
+        assert schedule.all_carriers_enabled() is True
+    for value in ("off", "", "0", "maybe"):
+        monkeypatch.setenv(schedule.ALL_CARRIERS_ENV, value)
+        assert schedule.all_carriers_enabled() is False

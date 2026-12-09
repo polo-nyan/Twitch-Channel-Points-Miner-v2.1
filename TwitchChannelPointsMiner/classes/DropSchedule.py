@@ -29,6 +29,7 @@ def is_drop_relevant(streamer, lane_channels):
 
 
 LANE_PRIORITY_ENV = "TCPM_DROP_LANE_PRIORITY"
+ALL_CARRIERS_ENV = "TCPM_DROP_LANE_ALL_CARRIERS"
 
 
 def lane_priority_enabled(lane_switch_mode):
@@ -42,7 +43,18 @@ def lane_priority_enabled(lane_switch_mode):
     return lane_switch_mode == "on"
 
 
-def drops_order(streamers, indexes, lane_channels, lane_first, sticky=None):
+def all_carriers_enabled():
+    """Watch EVERY channel that carries a reward track, not one per track?
+    TCPM_DROP_LANE_ALL_CARRIERS=on|off; default off. Only matters while lane
+    priority is on. With on, a second channel on the same track (badgebase
+    next to twitchplayspokemon) takes a watch slot (and an HLS fetch slot)
+    ahead of the game-drop streams."""
+    raw = os.environ.get(ALL_CARRIERS_ENV, "").strip().lower()
+    return raw in ("on", "1", "true", "yes")
+
+
+def drops_order(streamers, indexes, lane_channels, lane_first, sticky=None,
+                all_carriers=False):
     """Indexes of drop-relevant streamers, in watch order for priority DROPS.
 
     `lane_channels` maps channel id -> tracks (DropLanes). With `lane_first`,
@@ -51,8 +63,10 @@ def drops_order(streamers, indexes, lane_channels, lane_first, sticky=None):
     two of them adds nothing. The pick per track is the channel already picked
     last time (`sticky`, track -> channel id, updated in place) if it is still
     a candidate, else the one with the most viewers. Then the game-drop
-    streams, then the other reward-choice channels. Without `lane_first` the
-    order of `indexes` is kept.
+    streams, then the other reward-choice channels. With `all_carriers`
+    (TCPM_DROP_LANE_ALL_CARRIERS) the other reward-choice channels come before
+    the game-drop streams instead. Without `lane_first` the order of `indexes`
+    is kept.
     """
     relevant = [i for i in indexes if is_drop_relevant(streamers[i], lane_channels)]
     if not lane_first:
@@ -86,4 +100,6 @@ def drops_order(streamers, indexes, lane_channels, lane_first, sticky=None):
 
     games = [i for i in relevant if i not in candidates]
     others = [i for i in candidates if i not in chosen]
+    if all_carriers:
+        return chosen + others + games
     return chosen + games + others

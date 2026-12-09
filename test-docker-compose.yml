@@ -25,6 +25,9 @@ services:
       # Watch reward-choice channels ahead of game-drop streams: on | off.
       # Empty = on only when TCPM_DROP_LANE_SWITCH=on.
       - TCPM_DROP_LANE_PRIORITY=${TCPM_DROP_LANE_PRIORITY:-}
+      # With lane priority: watch EVERY channel on a reward track, not one per
+      # track (2nd watch + HLS slot, ahead of game-drop streams): on | off.
+      - TCPM_DROP_LANE_ALL_CARRIERS=${TCPM_DROP_LANE_ALL_CARRIERS:-off}
       # Real HLS segment downloads for drop progress (classes/HLSFetcher.py):
       # off | minute (one 160p segment every 30-60 s) | head-all (HEAD every
       # segment, every 15-25 s) | continuous (not yet). Intervals are random.
