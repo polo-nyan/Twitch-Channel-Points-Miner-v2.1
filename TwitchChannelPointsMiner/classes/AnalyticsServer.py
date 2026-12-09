@@ -14,6 +14,7 @@ import requests
 from flask import Flask, Response, cli, render_template, request
 
 from TwitchChannelPointsMiner.classes.Discord import AVATAR_URL
+from TwitchChannelPointsMiner.classes.GQLHealth import gql_health, health_response
 from TwitchChannelPointsMiner.classes.Settings import Settings
 from TwitchChannelPointsMiner.classes.Telemetry import Telemetry
 from TwitchChannelPointsMiner.utils import download_file
@@ -748,7 +749,7 @@ _server_start_time = None
 
 
 def health():
-    """Return basic health status of the miner."""
+    """Return health status of the miner; 503 during a sustained GQL outage."""
     import time
 
     uptime = None
@@ -762,15 +763,8 @@ def health():
     except Exception:
         pass
 
-    return Response(
-        json.dumps({
-            "status": "ok",
-            "uptime_seconds": uptime,
-            "streamers_tracked": streamer_count,
-        }),
-        status=200,
-        mimetype="application/json",
-    )
+    body, status = health_response(gql_health, uptime, streamer_count)
+    return Response(json.dumps(body), status=status, mimetype="application/json")
 
 
 def config_export_runpy():
