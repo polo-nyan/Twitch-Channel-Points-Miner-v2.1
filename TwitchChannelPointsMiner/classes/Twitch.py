@@ -32,6 +32,7 @@ from TwitchChannelPointsMiner.classes.Exceptions import (
     StreamerIsOfflineException,
 )
 from TwitchChannelPointsMiner.classes.DropClaims import DropClaimTracker
+from TwitchChannelPointsMiner.classes.GQLHealth import gql_health
 from TwitchChannelPointsMiner.classes.DropLanes import DropLaneSwitcher
 from TwitchChannelPointsMiner.classes.DropSchedule import (
     campaigns_refresh_due,
@@ -403,6 +404,12 @@ class Twitch(object):
                 f"Data: {json_data}, Status code: {response.status_code}, Content: {response.text}"
             )
             parsed = response.json()
+            if response.status_code >= 500:
+                gql_health.record_failure(
+                    RuntimeError(f"HTTP {response.status_code}")
+                )
+            else:
+                gql_health.record_success()
 
             # Twitch rotated a persisted-query hash out from under us. Retry the
             # same call with the GraphQL document inlined: that answers this
@@ -413,6 +420,7 @@ class Twitch(object):
                 parsed = self.__retry_with_gql_documents(json_data, stale, parsed)
             return parsed
         except requests.exceptions.RequestException as e:
+            gql_health.record_failure(e)
             names = ", ".join(self.__gql_operation_names(json_data)) or "unknown"
             logger.error(f"Error with GQLOperations ({names}): {e}")
             return {}
