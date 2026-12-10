@@ -8,6 +8,9 @@ related: []
 web: []
 ---
 
+### 2026-12-10
+- `a9a08de` chore(docs): refresh indexes + wiki
+
 ### 2026-12-09
 - `72dd00e` feat(drops): opt-in TCPM_DROP_LANE_ALL_CARRIERS to watch every channel on a reward track
 - `41b3403` ci(docs-refresh): run on ubuntu-latest in this public fork
@@ -40,5 +43,4 @@ web: []
 - `0795cef` chore(ci): group dependabot minor+patch updates [skip ci] (#19)
 - `27b986c` Improvement sweep: fix runtime-add desync, add timeouts, guard API responses, gate dashboard, pin CI actions (#18)
 
-
-<!--last:2f918b066e74b16e3c51a887002a23af7ca5a8f9-->
+<!--last:a9a08de5ac5331174e520f992a006c749d6fab62-->

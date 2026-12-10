@@ -1,6 +1,6 @@
 # Twitch-Channel-Points-Miner-v2.1 wiki
 
-_9 page(s) in 5 section(s). Top-level map — open a page for detail._
+_10 page(s) in 5 section(s). Top-level map — open a page for detail._
 
 ## 📁 docs
 - [AI-Assisted Development Notice](docs/root-ai-notice.md) — This repository (`polo-nyan/Twitch-Channel-Points-Miner-v2.1`) is a fork that includes commits generated with the assistance of **AI coding agents** (GitHub Copilot). This document provides transparen
@@ -12,12 +12,13 @@ _9 page(s) in 5 section(s). Top-level map — open a page for detail._
 ## changelog
 - [Changelog](changelog.md) — Session work (2026-08-04):
 Edited this session: TwitchChannelPointsMiner/TwitchChannelPointsMiner.py, TwitchChannelPointsMiner/classes/Twitch.py, TwitchChannelPointsMiner/constants
+- [Twitch-Channel-Points-Miner-v2.1 patch notes](patch-notes.md) — Auto-generated commit log for Twitch-Channel-Points-Miner-v2.1 (deterministic).
 
 ## code-map
 - [Twitch-Channel-Points-Miner-v2.1 code map](code-map.md) — Code map: Twitch-Channel-Points-Miner-v2.1 — 39 components, 40 call-dependencies (top); core: utils.py, FakeResponse, ScriptedClient, RateLimiter.py
 
 ## repo-map
-- [Twitch-Channel-Points-Miner-v2.1 repo map](repo-map.md) — Repo map: Twitch-Channel-Points-Miner-v2.1 — Python (60), HTML (3), CSS (2), JavaScript (1), Shell (1); 122 tracked files; Docker, Python
+- [Twitch-Channel-Points-Miner-v2.1 repo map](repo-map.md) — Repo map: Twitch-Channel-Points-Miner-v2.1 — Python (60), HTML (3), CSS (2), JavaScript (1), Shell (1); 125 tracked files; Docker, Python
 
 ## symbol-map
 - [Twitch-Channel-Points-Miner-v2.1 symbol map](symbol-map.md) — Every symbol in Twitch-Channel-Points-Miner-v2.1: 889 across 56 files, with file:line, signature, docblock, callers and callees.
