@@ -18,6 +18,7 @@ import logging
 import os
 import time
 import uuid
+from collections import Counter
 from threading import Lock
 
 logger = logging.getLogger(__name__)
@@ -60,34 +61,83 @@ def _read_bytes(path):
         return b""
 
 
-def _parse_journal(raw, folded):
-    """Return (last segment id, entries, damaged).
+def _parse_journal(raw):
+    """Return the journal as runs: a list of (segment id, entries).
 
-    Entries are (key, entry) pairs from after the segment ``folded``. With a
-    damaged line in the journal they are all entries: the line may have been a
-    header, so where a segment ends is not certain.
+    Entries are (key, entry) pairs. Damaged lines are skipped. One that may
+    have been a header starts a run without id (None). The usual damage, an
+    event cut off by a crash, still shows that it is an event.
     """
-    segment, entries, every, damaged = None, [], [], 0
+    runs, damaged = [], 0
     for line in raw.split(b"\n"):
         if not line:
             continue
         try:
             row = json.loads(line)
             if "journal" in row:
-                if segment is not None and segment == folded:
-                    entries = []
-                segment = row["journal"]
+                runs.append((row["journal"], []))
             else:
-                entries.append((row["k"], row["d"]))
-                every.append(entries[-1])
+                entry = (row["k"], row["d"])
+                if not runs:
+                    runs.append((None, []))
+                runs[-1][1].append(entry)
         except (ValueError, KeyError, TypeError):
-            damaged += 1  # e.g. the process died in the middle of this write
+            damaged += 1
+            if not line.startswith(b'{"k":'):
+                runs.append((None, []))
     if damaged:
         logger.warning("Skipping %d damaged lines in an analytics journal", damaged)
-        return segment, every, True
-    if segment is not None and segment == folded:
-        entries = []
-    return segment, entries, False
+    return runs
+
+
+def _split_runs(runs, folded):
+    """Return the entries that are (folded, perhaps folded, not folded)."""
+    if folded is None:
+        done = unsure = 0
+    else:
+        ids = [segment for segment, _ in runs]
+        if folded in ids:
+            # Runs without id right after the folded segment may belong to it.
+            done = unsure = ids.index(folded) + 1
+            while unsure < len(ids) and ids[unsure] is None:
+                unsure += 1
+        else:
+            # Usually the journal is newer than the fold. But a damaged line
+            # may have been the header of the folded segment.
+            done = 0
+            unsure = max((i + 1 for i, id_ in enumerate(ids) if id_ is None), default=0)
+    parts = runs[:done], runs[done:unsure], runs[unsure:]
+    return [[entry for _, entries in part for entry in entries] for part in parts]
+
+
+def _drop_known(data, done, unsure):
+    """Return the entries of ``unsure`` that are not in the history yet.
+
+    They are compared by content. Event times are whole seconds, so there can
+    be equal events, and copies are counted. Only an event equal to one that an
+    earlier journal brought in within the same second is still taken for it.
+    """
+    if not unsure:
+        return []
+
+    def text(key, entry):
+        return key, json.dumps(entry, sort_keys=True)
+
+    since = min(entry.get("x", 0) for _, entry in unsure)
+    known = Counter(
+        text(key, row)
+        for key in {key for key, _ in unsure}
+        for row in data.get(key, [])
+        if row.get("x", 0) >= since
+    )
+    known.subtract(text(key, entry) for key, entry in done)
+    new = []
+    for key, entry in unsure:
+        if known[text(key, entry)] > 0:
+            known[text(key, entry)] -= 1
+        else:
+            new.append((key, entry))
+    return new
 
 
 def _merge(base_raw, journal_raw):
@@ -95,20 +145,11 @@ def _merge(base_raw, journal_raw):
     data = json.loads(base_raw)
     if not isinstance(data, dict):
         return data, None  # some other state file in the same folder
-    folded = data.pop(_FOLDED_KEY, None)
-    segment, entries, damaged = _parse_journal(journal_raw, folded)
-    if damaged:
-        # Folded events are recognised by their content instead (they have a
-        # timestamp in milliseconds).
-        known = {
-            key: {json.dumps(row, sort_keys=True) for row in data.get(key, [])}
-            for key in {key for key, _ in entries}
-        }
-        entries = [
-            (key, entry)
-            for key, entry in entries
-            if json.dumps(entry, sort_keys=True) not in known[key]
-        ]
+    runs = _parse_journal(journal_raw)
+    done, unsure, new = _split_runs(runs, data.pop(_FOLDED_KEY, None))
+    entries = _drop_known(data, done, unsure) + new
+    # A journal without a readable header still needs a marker.
+    segment = next((id_ for id_, _ in reversed(runs) if id_ is not None), "unknown")
 
     touched = set()
     for key, entry in entries:
