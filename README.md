@@ -381,7 +381,7 @@ The following file is mounted:
 
 These folders are mounted:
 
-- `analytics` — SQLite telemetry database, JSON exports, and logbook state
+- `analytics` — SQLite telemetry database, JSON exports, and logbook state. Points history is `<streamer>.json` plus its newest events in `<streamer>.json.journal`; back up both
 - `cookies` — login session cookies
 - `logs` — log files
 

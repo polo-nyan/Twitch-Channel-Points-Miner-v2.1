@@ -23,6 +23,7 @@ from typing import Dict, Any
 # from base64 import urlsafe_b64decode
 # from datetime import datetime
 
+from TwitchChannelPointsMiner.classes import AnalyticsStore
 from TwitchChannelPointsMiner.classes.entities.Campaign import Campaign
 from TwitchChannelPointsMiner.classes.entities.CommunityGoal import CommunityGoal
 from TwitchChannelPointsMiner.classes.entities.Drop import Drop
@@ -932,8 +933,7 @@ class Twitch(object):
         if not os.path.isfile(analytics_file):
             return
         try:
-            with open(analytics_file, "r") as f:
-                data = json.load(f)
+            data = AnalyticsStore.load(analytics_file)
             event.bet.settings.historical_outcomes = data.get(
                 "dry_run_predictions", []
             )
