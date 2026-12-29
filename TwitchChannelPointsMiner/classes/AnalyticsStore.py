@@ -31,6 +31,10 @@ FOLD_FRACTION = 8
 # time instead of on every event.
 FOLD_RETRY_SECONDS = 600
 
+# A journal that cannot be folded and is larger than this is logged as an error
+# (about 14,000 events).
+JOURNAL_WARN_BYTES = 1024 * 1024
+
 # Key in <name>.json holding the id of the last segment folded into it. The
 # journal can outlive the fold when the process dies before removing it, or
 # when removing it fails.
@@ -57,11 +61,13 @@ def _read_bytes(path):
 
 
 def _parse_journal(raw, folded):
-    """Return (last segment id, entries after the segment ``folded``).
+    """Return (last segment id, entries, damaged).
 
-    Entries are (key, entry) pairs. Damaged lines are skipped.
+    Entries are (key, entry) pairs from after the segment ``folded``. With a
+    damaged line in the journal they are all entries: the line may have been a
+    header, so where a segment ends is not certain.
     """
-    segment, entries = None, []
+    segment, entries, every, damaged = None, [], [], 0
     for line in raw.split(b"\n"):
         if not line:
             continue
@@ -73,12 +79,15 @@ def _parse_journal(raw, folded):
                 segment = row["journal"]
             else:
                 entries.append((row["k"], row["d"]))
+                every.append(entries[-1])
         except (ValueError, KeyError, TypeError):
-            # The process died in the middle of this write.
-            logger.warning("Skipping a damaged line in an analytics journal")
+            damaged += 1  # e.g. the process died in the middle of this write
+    if damaged:
+        logger.warning("Skipping %d damaged lines in an analytics journal", damaged)
+        return segment, every, True
     if segment is not None and segment == folded:
         entries = []
-    return segment, entries
+    return segment, entries, False
 
 
 def _merge(base_raw, journal_raw):
@@ -87,7 +96,19 @@ def _merge(base_raw, journal_raw):
     if not isinstance(data, dict):
         return data, None  # some other state file in the same folder
     folded = data.pop(_FOLDED_KEY, None)
-    segment, entries = _parse_journal(journal_raw, folded)
+    segment, entries, damaged = _parse_journal(journal_raw, folded)
+    if damaged:
+        # Folded events are recognised by their content instead (they have a
+        # timestamp in milliseconds).
+        known = {
+            key: {json.dumps(row, sort_keys=True) for row in data.get(key, [])}
+            for key in {key for key, _ in entries}
+        }
+        entries = [
+            (key, entry)
+            for key, entry in entries
+            if json.dumps(entry, sort_keys=True) not in known[key]
+        ]
 
     touched = set()
     for key, entry in entries:
@@ -163,7 +184,18 @@ def _try_fold(path):
         _retry_at.pop(path, None)
     except (OSError, ValueError):
         _retry_at[path] = time.monotonic() + FOLD_RETRY_SECONDS
-        logger.warning("Could not fold %s", _journal_path(path), exc_info=True)
+        journal = _journal_path(path)
+        logger.warning("Could not fold %s", journal, exc_info=True)
+        size = os.path.getsize(journal) if os.path.isfile(journal) else 0
+        if size > JOURNAL_WARN_BYTES:
+            logger.error(
+                "%s has grown to %.1f MB because its events cannot be moved to "
+                "%s. No events are lost. Check that this file is valid JSON and "
+                "that both files can be written and deleted.",
+                journal,
+                size / 1e6,
+                path,
+            )
 
 
 def append(path, key, entry):

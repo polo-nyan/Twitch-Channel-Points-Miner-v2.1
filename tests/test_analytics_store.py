@@ -151,6 +151,53 @@ def test_events_after_a_crash_and_a_failed_fold_are_not_lost(path, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize("damaged_line", [0, 1, 2, 3])
+def test_damaged_journal_after_a_fold_that_kept_it(path, monkeypatch, damaged_line):
+    store.append(path, "series", point(1))
+    store.append(path, "series", point(2))
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        store.append(path, "series", point(2.5))
+        with pytest.raises(OSError):
+            store._fold(path)
+        restart()
+        m.setattr(store, "_write_history", fail)
+        store.append(path, "series", point(3))
+    journal = path + ".journal"
+    with open(journal, "rb") as f:
+        lines = [line for line in f.read().split(b"\n") if line]
+    # lines: header A, 1, 2, 2.5, header B, 3
+    index = [0, 1, 3, 4][damaged_line]
+    lines[index] = b"\0" * len(lines[index])
+    with open(journal, "wb") as f:
+        f.write(b"\n".join(lines) + b"\n")
+
+    assert xs(path) == [1, 2, 2.5, 3]
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        for _ in range(2):  # folding again must not add anything twice
+            with pytest.raises(OSError):
+                store._fold(path)
+            assert xs(path) == [1, 2, 2.5, 3]
+    restart()
+    store.append(path, "series", point(4))
+    assert xs(path) == [1, 2, 2.5, 3, 4]
+
+
+def test_large_journal_that_cannot_be_folded_is_logged(path, monkeypatch, caplog):
+    monkeypatch.setattr(store, "FOLD_MIN_BYTES", 10)
+    monkeypatch.setattr(store, "FOLD_RETRY_SECONDS", 0)
+    monkeypatch.setattr(store, "JOURNAL_WARN_BYTES", 300)
+    with open(path, "w") as f:
+        f.write("")
+    errors = []
+    for i in range(20):
+        store.append(path, "series", point(i))
+        errors = [r for r in caplog.records if r.levelname == "ERROR"]
+        assert bool(errors) == (os.path.getsize(path + ".journal") > 300)
+    assert "has grown to" in errors[0].getMessage()
+
+
 def test_failed_fold_is_not_tried_on_every_event(path, monkeypatch):
     monkeypatch.setattr(store, "FOLD_MIN_BYTES", 10)
     with open(path, "w") as f:
