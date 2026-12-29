@@ -21,4 +21,4 @@ Edited this session: TwitchChannelPointsMiner/TwitchChannelPointsMiner.py, Twitc
 - [Twitch-Channel-Points-Miner-v2.1 repo map](repo-map.md) — Repo map: Twitch-Channel-Points-Miner-v2.1 — Python (62), HTML (3), CSS (2), JavaScript (1), Shell (1); 127 tracked files; Docker, Python
 
 ## symbol-map
-- [Twitch-Channel-Points-Miner-v2.1 symbol map](symbol-map.md) — Every symbol in Twitch-Channel-Points-Miner-v2.1: 922 across 58 files, with file:line, signature, docblock, callers and callees.
+- [Twitch-Channel-Points-Miner-v2.1 symbol map](symbol-map.md) — Every symbol in Twitch-Channel-Points-Miner-v2.1: 924 across 58 files, with file:line, signature, docblock, callers and callees.
