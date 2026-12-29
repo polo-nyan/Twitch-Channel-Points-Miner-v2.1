@@ -18,6 +18,7 @@ store = load_module(
 @pytest.fixture(autouse=True)
 def fresh_process(monkeypatch):
     monkeypatch.setattr(store, "_ready", set())
+    monkeypatch.setattr(store, "_retry_at", {})
 
 
 @pytest.fixture
@@ -27,6 +28,7 @@ def path(tmp_path):
 
 def restart():
     store._ready.clear()
+    store._retry_at.clear()
 
 
 def point(x):
@@ -84,16 +86,84 @@ def test_restart_folds_and_continues(path):
     assert xs(path) == [1, 2]
 
 
+def fail(*args):
+    raise OSError("disk full")
+
+
+def keep_journal(monkeypatch):
+    """The fold writes <name>.json, but cannot remove the journal."""
+    real_remove = os.remove
+
+    def remove(target):
+        if str(target).endswith(".journal"):
+            raise OSError("not permitted")
+        real_remove(target)
+
+    monkeypatch.setattr(store.os, "remove", remove)
+
+
 def test_crash_between_fold_and_journal_removal_adds_nothing_twice(path, monkeypatch):
     store.append(path, "series", point(1))
-    monkeypatch.setattr(store.os, "remove", lambda p: None)
-    store._fold(path)
-    monkeypatch.undo()
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        with pytest.raises(OSError):
+            store._fold(path)
     assert os.path.isfile(path + ".journal")
     assert xs(path) == [1]
     restart()
     store.append(path, "series", point(2))
     assert xs(path) == [1, 2]
+
+
+@pytest.mark.parametrize("retry_seconds", [0, 600])
+def test_events_after_a_fold_that_kept_the_journal_are_not_lost(
+    path, monkeypatch, retry_seconds
+):
+    monkeypatch.setattr(store, "FOLD_MIN_BYTES", 10)
+    monkeypatch.setattr(store, "FOLD_RETRY_SECONDS", retry_seconds)
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        for i in range(1, 6):
+            store.append(path, "series", point(i))
+            assert xs(path) == list(range(1, i + 1))
+    restart()
+    store.append(path, "series", point(6))
+    assert xs(path) == [1, 2, 3, 4, 5, 6]
+
+
+def test_events_after_a_crash_and_a_failed_fold_are_not_lost(path, monkeypatch):
+    store.append(path, "series", point(1))
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        with pytest.raises(OSError):
+            store._fold(path)
+    restart()
+    with monkeypatch.context() as m:
+        m.setattr(store, "_write_history", fail)
+        store.append(path, "series", point(2))
+        store.append(path, "series", point(3))
+        assert xs(path) == [1, 2, 3]
+    restart()
+    store.append(path, "series", point(4))
+    assert xs(path) == [1, 2, 3, 4]
+    assert store._parse_journal(store._read_bytes(path + ".journal"), None)[1] == [
+        ("series", point(4))
+    ]
+
+
+def test_failed_fold_is_not_tried_on_every_event(path, monkeypatch):
+    monkeypatch.setattr(store, "FOLD_MIN_BYTES", 10)
+    with open(path, "w") as f:
+        f.write("")  # damaged history: every fold fails
+    tries = []
+    real_fold = store._fold
+    monkeypatch.setattr(store, "_fold", lambda p: (tries.append(p), real_fold(p)))
+    for i in range(20):
+        store.append(path, "series", point(i))
+    assert len(tries) == 1
+    with open(path, "w") as f:
+        f.write("{}")
+    assert xs(path) == list(range(20))
 
 
 def test_half_written_line_loses_only_that_event(path):
@@ -108,13 +178,9 @@ def test_half_written_line_loses_only_that_event(path):
 
 def test_failed_fold_keeps_the_events(path, monkeypatch):
     monkeypatch.setattr(store, "FOLD_MIN_BYTES", 10)
-
-    def no_space(*args):
-        raise OSError("disk full")
-
     store.append(path, "series", point(0))
     with monkeypatch.context() as m:
-        m.setattr(store, "_write_history", no_space)
+        m.setattr(store, "_write_history", fail)
         for i in range(1, 4):
             store.append(path, "series", point(i))
     assert xs(path) == [0, 1, 2, 3]
