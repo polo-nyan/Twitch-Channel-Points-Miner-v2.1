@@ -28,6 +28,7 @@ def _write_online_status(analytics_path: str, username: str, is_online: bool):
         except Exception:
             pass
 
+from TwitchChannelPointsMiner.classes import AnalyticsStore
 from TwitchChannelPointsMiner.classes.Chat import ChatPresence, ThreadChat
 from TwitchChannelPointsMiner.classes.entities.Bet import BetSettings, DelayMode
 from TwitchChannelPointsMiner.classes.entities.Stream import Stream
@@ -275,30 +276,20 @@ class Streamer(object):
         }
         self.__save_json("dry_run_predictions", data)
 
-    def __save_json(self, key, data={}, event_type="Watch"):
+    def __save_json(self, key, data=None, event_type="Watch"):
         # https://stackoverflow.com/questions/4676195/why-do-i-need-to-multiply-unix-timestamps-by-1000-in-javascript
         now = datetime.now().replace(microsecond=0)
-        data.update({"x": round(datetime.timestamp(now) * 1000)})
+        entry = dict(data or {})
+        entry["x"] = round(datetime.timestamp(now) * 1000)
 
         if key == "series":
-            data.update({"y": self.channel_points})
+            entry["y"] = self.channel_points
             if event_type is not None:
-                data.update({"z": event_type.replace("_", " ").title()})
+                entry["z"] = event_type.replace("_", " ").title()
 
         fname = os.path.join(Settings.analytics_path, f"{self.username}.json")
-        temp_fname = fname + ".temp"  # Temporary file name
-
         with self.mutex:
-            # Create and write to the temporary file
-            with open(temp_fname, "w") as temp_file:
-                json_data = json.load(open(fname, "r")) if os.path.isfile(fname) else {}
-                if key not in json_data:
-                    json_data[key] = []
-                json_data[key].append(data)
-                json.dump(json_data, temp_file, indent=4)
-
-            # Replace the original file with the temporary file
-            os.replace(temp_fname, fname)
+            AnalyticsStore.append(fname, key, entry)
 
     def leave_chat(self):
         if self.irc_chat is not None:

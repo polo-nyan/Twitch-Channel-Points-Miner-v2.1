@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 from flask import Flask, Response, cli, render_template, request
 
+from TwitchChannelPointsMiner.classes import AnalyticsStore
 from TwitchChannelPointsMiner.classes.Discord import AVATAR_URL
 from TwitchChannelPointsMiner.classes.GQLHealth import gql_health, health_response
 from TwitchChannelPointsMiner.classes.Settings import Settings
@@ -212,8 +213,7 @@ def read_json(streamer, return_response=True):
             return {"error": error_message}
 
     try:
-        with open(os.path.join(path, streamer), 'r') as file:
-            data = json.load(file)
+        data = AnalyticsStore.load(os.path.join(path, streamer))
     except json.JSONDecodeError as e:
         error_message = f"Error decoding JSON in file '{streamer}': {str(e)}"
         logger.error(error_message)
@@ -385,8 +385,7 @@ def dry_run(streamer):
         )
 
     try:
-        with open(os.path.join(path, streamer_file), "r") as file:
-            data = json.load(file)
+        data = AnalyticsStore.load(os.path.join(path, streamer_file))
     except json.JSONDecodeError:
         logger.error(f"Error decoding JSON in file '{streamer_file}'")
         return Response(
@@ -477,8 +476,7 @@ def dry_run_summary(streamer):
         )
 
     try:
-        with open(os.path.join(path, streamer_file), "r") as file:
-            data = json.load(file)
+        data = AnalyticsStore.load(os.path.join(path, streamer_file))
     except json.JSONDecodeError:
         logger.error(f"Error decoding JSON in file '{streamer_file}'")
         return Response(
@@ -835,8 +833,7 @@ def export_csv():
         )
 
     try:
-        with open(os.path.join(path, streamer_file), "r") as f:
-            data = json.load(f)
+        data = AnalyticsStore.load(os.path.join(path, streamer_file))
         series = data.get("series", [])
         if not series:
             return Response("timestamp,points,reason\n", status=200, mimetype="text/csv")
@@ -885,8 +882,7 @@ def export_json():
         )
 
     try:
-        with open(os.path.join(path, streamer_file), "r") as f:
-            data = json.load(f)
+        data = AnalyticsStore.load(os.path.join(path, streamer_file))
 
         safe_name = streamer.replace(".json", "").replace("/", "_").replace("\\", "_")
         return Response(
@@ -935,8 +931,7 @@ def global_stats():
 
     for s in available:
         try:
-            with open(os.path.join(path, s), "r") as f:
-                data = json.load(f)
+            data = AnalyticsStore.load(os.path.join(path, s))
         except Exception:
             continue
 
