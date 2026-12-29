@@ -9,6 +9,11 @@ web: []
 ---
 
 ### 2026-12-29
+- `f9014e0` fix(analytics): keep events added after a fold that left the journal behind
+- `583436f` chore(docs): refresh indexes + wiki
+- `d418bb9` perf(analytics): append points events instead of rewriting the history
+
+### 2026-12-29
 - `595c71b` chore(docs): refresh indexes + wiki
 
 ### 2026-12-28
@@ -100,4 +105,4 @@ web: []
 - `0795cef` chore(ci): group dependabot minor+patch updates [skip ci] (#19)
 - `27b986c` Improvement sweep: fix runtime-add desync, add timeouts, guard API responses, gate dashboard, pin CI actions (#18)
 
-<!--last:595c71b3bf5d19a8d699836d0543f07a956e8699-->
+<!--last:78d02aad0d7c93a73e1e7964b382415b7d64676f-->

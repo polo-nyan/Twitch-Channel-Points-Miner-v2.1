@@ -15,10 +15,10 @@ Edited this session: TwitchChannelPointsMiner/TwitchChannelPointsMiner.py, Twitc
 - [Twitch-Channel-Points-Miner-v2.1 patch notes](patch-notes.md) — Auto-generated commit log for Twitch-Channel-Points-Miner-v2.1 (deterministic).
 
 ## code-map
-- [Twitch-Channel-Points-Miner-v2.1 code map](code-map.md) — Code map: Twitch-Channel-Points-Miner-v2.1 — 39 components, 40 call-dependencies (top); core: utils.py, FakeResponse, ScriptedClient, RateLimiter.py
+- [Twitch-Channel-Points-Miner-v2.1 code map](code-map.md) — Code map: Twitch-Channel-Points-Miner-v2.1 — 41 components, 40 call-dependencies (top); core: FakeResponse, utils.py, ScriptedClient, RateLimiter.py
 
 ## repo-map
-- [Twitch-Channel-Points-Miner-v2.1 repo map](repo-map.md) — Repo map: Twitch-Channel-Points-Miner-v2.1 — Python (60), HTML (3), CSS (2), JavaScript (1), Shell (1); 125 tracked files; Docker, Python
+- [Twitch-Channel-Points-Miner-v2.1 repo map](repo-map.md) — Repo map: Twitch-Channel-Points-Miner-v2.1 — Python (62), HTML (3), CSS (2), JavaScript (1), Shell (1); 127 tracked files; Docker, Python
 
 ## symbol-map
-- [Twitch-Channel-Points-Miner-v2.1 symbol map](symbol-map.md) — Every symbol in Twitch-Channel-Points-Miner-v2.1: 889 across 56 files, with file:line, signature, docblock, callers and callees.
+- [Twitch-Channel-Points-Miner-v2.1 symbol map](symbol-map.md) — Every symbol in Twitch-Channel-Points-Miner-v2.1: 922 across 58 files, with file:line, signature, docblock, callers and callees.
