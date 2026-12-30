@@ -8,6 +8,9 @@ related: []
 web: []
 ---
 
+### 2026-12-30
+- `0569188` chore(docs): refresh indexes + wiki
+
 ### 2026-12-29
 - `5300365` chore(docs): refresh indexes + wiki
 - `b9a921d` fix(analytics): read a damaged journal without losing or doubling events
@@ -109,4 +112,4 @@ web: []
 - `0795cef` chore(ci): group dependabot minor+patch updates [skip ci] (#19)
 - `27b986c` Improvement sweep: fix runtime-add desync, add timeouts, guard API responses, gate dashboard, pin CI actions (#18)
 
-<!--last:c640317884885cc40a00c8796041691d29b76baa-->
+<!--last:0569188988ff983693fa49c2bd1b27c522885523-->
