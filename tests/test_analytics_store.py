@@ -146,9 +146,8 @@ def test_events_after_a_crash_and_a_failed_fold_are_not_lost(path, monkeypatch):
     restart()
     store.append(path, "series", point(4))
     assert xs(path) == [1, 2, 3, 4]
-    assert store._parse_journal(store._read_bytes(path + ".journal"), None)[1] == [
-        ("series", point(4))
-    ]
+    runs = store._parse_journal(store._read_bytes(path + ".journal"))
+    assert [entries for _, entries in runs] == [[("series", point(4))]]
 
 
 @pytest.mark.parametrize("damaged_line", [0, 1, 2, 3])
@@ -164,13 +163,8 @@ def test_damaged_journal_after_a_fold_that_kept_it(path, monkeypatch, damaged_li
         m.setattr(store, "_write_history", fail)
         store.append(path, "series", point(3))
     journal = path + ".journal"
-    with open(journal, "rb") as f:
-        lines = [line for line in f.read().split(b"\n") if line]
     # lines: header A, 1, 2, 2.5, header B, 3
-    index = [0, 1, 3, 4][damaged_line]
-    lines[index] = b"\0" * len(lines[index])
-    with open(journal, "wb") as f:
-        f.write(b"\n".join(lines) + b"\n")
+    zero_line(journal, [0, 1, 3, 4][damaged_line])
 
     assert xs(path) == [1, 2, 2.5, 3]
     with monkeypatch.context() as m:
@@ -182,6 +176,58 @@ def test_damaged_journal_after_a_fold_that_kept_it(path, monkeypatch, damaged_li
     restart()
     store.append(path, "series", point(4))
     assert xs(path) == [1, 2, 2.5, 3, 4]
+
+
+def zero_line(journal, index):
+    with open(journal, "rb") as f:
+        lines = [line for line in f.read().split(b"\n") if line]
+    lines[index] = b"\0" * len(lines[index])
+    with open(journal, "wb") as f:
+        f.write(b"\n".join(lines) + b"\n")
+
+
+@pytest.mark.parametrize("damaged_header", [0, 2])
+def test_equal_event_in_the_same_second_survives_damage(
+    path, monkeypatch, damaged_header
+):
+    """An event after the fold equals one before it (header A, 1, header B, 1)."""
+    store.append(path, "series", point(1))
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        with pytest.raises(OSError):
+            store._fold(path)
+        restart()
+        m.setattr(store, "_write_history", fail)
+        store.append(path, "series", point(1))
+    zero_line(path + ".journal", damaged_header)
+    assert xs(path) == [1, 1]
+    with monkeypatch.context() as m:
+        keep_journal(m)
+        for _ in range(2):
+            with pytest.raises(OSError):
+                store._fold(path)
+            assert xs(path) == [1, 1]
+
+
+def test_cut_off_last_event_needs_no_comparison(path, monkeypatch):
+    write_old_format(path, 10)
+    store.append(path, "series", point(10))
+    store._fold(path)
+    store.append(path, "series", point(11))
+    with open(path + ".journal", "ab") as f:
+        f.write(b'{"k":"series","d":{"x"')
+    compared = []
+    real_drop = store._drop_known
+    monkeypatch.setattr(
+        store,
+        "_drop_known",
+        lambda data, done, unsure: compared.extend(unsure) or real_drop(data, done, unsure),
+    )
+    assert xs(path) == list(range(12))
+    restart()
+    store.append(path, "series", point(12))
+    assert xs(path) == list(range(13))
+    assert compared == []
 
 
 def test_large_journal_that_cannot_be_folded_is_logged(path, monkeypatch, caplog):
